@@ -4,7 +4,7 @@ import { DaemonManager } from "../daemon.js";
 
 const createConfig = (): CliConfig => ({
 	gatewayUrl: "http://localhost:3005",
-extraHeaders: {},
+	extraHeaders: {},
 	clientName: "test-client",
 	clientVersion: "1.0.0",
 	acpBackends: [

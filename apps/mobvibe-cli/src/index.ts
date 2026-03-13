@@ -135,17 +135,17 @@ program
 	});
 
 program
-        .command("login")
-        .description("Authenticate with an API key from the WebUI")
-        .action(async () => {
-                const config = await getCliConfig();
-                const result = await login(config.extraHeaders);
-                if (!result.success) {
-                        logger.error({ err: result.error }, "login_failed");
-                        console.error(`Login failed: ${result.error}`);
-                        process.exit(1);
-                }
-        });
+	.command("login")
+	.description("Authenticate with an API key from the WebUI")
+	.action(async () => {
+		const config = await getCliConfig();
+		const result = await login(config.extraHeaders);
+		if (!result.success) {
+			logger.error({ err: result.error }, "login_failed");
+			console.error(`Login failed: ${result.error}`);
+			process.exit(1);
+		}
+	});
 program
 	.command("logout")
 	.description("Remove stored credentials")
