@@ -93,85 +93,88 @@ function readPassword(prompt: string): Promise<string> {
 	});
 }
 
-export async function login(): Promise<LoginResult> {
-	await initCrypto();
+export async function login(extraHeaders: Record<string, string> = {}): Promise<LoginResult> {
+        await initCrypto();
 
-	console.log("Mobvibe E2EE Login\n");
+        console.log("Mobvibe E2EE Login\n");
 
-	const rl = readline.createInterface({
-		input: process.stdin,
-		output: process.stdout,
-	});
+        const rl = readline.createInterface({
+                input: process.stdin,
+                output: process.stdout,
+        });
 
-	try {
-		const email = await rl.question("Email: ");
-		if (!email.trim()) {
-			return { success: false, error: "No email provided" };
-		}
+        try {
+                const email = await rl.question("Email: ");
+                if (!email.trim()) {
+                        return { success: false, error: "No email provided" };
+                }
 
-		rl.close();
-		const password = await readPassword("Password: ");
-		if (!password.trim()) {
-			return { success: false, error: "No password provided" };
-		}
+                rl.close();
+                const password = await readPassword("Password: ");
+                if (!password.trim()) {
+                        return { success: false, error: "No password provided" };
+                }
 
-		const gatewayUrl = await getGatewayUrl();
+                const gatewayUrl = await getGatewayUrl();
 
-		// Step 1: Sign in via Better Auth
-		console.log("\nSigning in...");
-		const signInResponse = await fetch(`${gatewayUrl}/api/auth/sign-in/email`, {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({
-				email: email.trim(),
-				password: password.trim(),
-			}),
-		});
+                // Step 1: Sign in via Better Auth
+                console.log("\nSigning in...");
+                const signInResponse = await fetch(`${gatewayUrl}/api/auth/sign-in/email`, {
+                        method: "POST",
+                        headers: {
+                                "Content-Type": "application/json",
+                                ...extraHeaders,
+                        },
+                        body: JSON.stringify({
+                                email: email.trim(),
+                                password: password.trim(),
+                        }),
+                });
 
-		if (!signInResponse.ok) {
-			const body = await signInResponse.text();
-			logger.warn(
-				{ status: signInResponse.status, body },
-				"login_sign_in_failed",
-			);
-			return {
-				success: false,
-				error: `Sign-in failed (${signInResponse.status}): ${body}`,
-			};
-		}
+                if (!signInResponse.ok) {
+                        const body = await signInResponse.text();
+                        logger.warn(
+                                { status: signInResponse.status, body },
+                                "login_sign_in_failed",
+                        );
+                        return {
+                                success: false,
+                                error: `Sign-in failed (${signInResponse.status}): ${body}`,
+                        };
+                }
 
-		// Extract session cookie from response
-		const setCookieHeaders = signInResponse.headers.getSetCookie?.() ?? [];
-		const cookieHeader = setCookieHeaders
-			.map((c: string) => c.split(";")[0])
-			.join("; ");
+                // Extract session cookie from response
+                const setCookieHeaders = signInResponse.headers.getSetCookie?.() ?? [];
+                const cookieHeader = setCookieHeaders
+                        .map((c: string) => c.split(";")[0])
+                        .join("; ");
 
-		if (!cookieHeader) {
-			return {
-				success: false,
-				error: "No session cookie received from sign-in",
-			};
-		}
+                if (!cookieHeader) {
+                        return {
+                                success: false,
+                                error: "No session cookie received from sign-in",
+                        };
+                }
 
-		// Step 2: Generate master secret and derive public key
-		const masterSecret = generateMasterSecret();
-		const authKeyPair = deriveAuthKeyPair(masterSecret);
-		const publicKeyBase64 = uint8ToBase64(authKeyPair.publicKey);
+                // Step 2: Generate master secret and derive public key
+                const masterSecret = generateMasterSecret();
+                const authKeyPair = deriveAuthKeyPair(masterSecret);
+                const publicKeyBase64 = uint8ToBase64(authKeyPair.publicKey);
 
-		// Step 3: Register device public key
-		console.log("Registering device...");
-		const registerResponse = await fetch(`${gatewayUrl}/auth/device/register`, {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				Cookie: cookieHeader,
-			},
-			body: JSON.stringify({
-				publicKey: publicKeyBase64,
-				deviceName: os.hostname(),
-			}),
-		});
-
+                // Step 3: Register device public key
+                console.log("Registering device...");
+                const registerResponse = await fetch(`${gatewayUrl}/auth/device/register`, {
+                        method: "POST",
+                        headers: {
+                                "Content-Type": "application/json",
+                                Cookie: cookieHeader,
+                                ...extraHeaders,
+                        },
+                        body: JSON.stringify({
+                                publicKey: publicKeyBase64,
+                                deviceName: os.hostname(),
+                        }),
+                });
 		if (!registerResponse.ok) {
 			const body = await registerResponse.text();
 			logger.warn(

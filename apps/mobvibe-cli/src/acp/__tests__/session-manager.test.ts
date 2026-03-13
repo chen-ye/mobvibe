@@ -131,6 +131,7 @@ const createMockConnection = () => ({
 
 const createMockConfig = (): CliConfig => ({
 	gatewayUrl: "http://localhost:3005",
+extraHeaders: {},
 	clientName: "test-client",
 	clientVersion: "1.0.0",
 	acpBackends: [

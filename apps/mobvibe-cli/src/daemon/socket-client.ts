@@ -156,22 +156,22 @@ export class SocketClient extends EventEmitter {
 
 	constructor(private readonly options: SocketClientOptions) {
 		super();
-		const { cryptoService } = options;
-		this.socket = io(`${options.config.gatewayUrl}/cli`, {
-			path: "/socket.io",
-			reconnection: true,
-			reconnectionAttempts: Number.POSITIVE_INFINITY,
-			reconnectionDelay: 1000,
-			reconnectionDelayMax: 30000,
-			transports: ["websocket"],
-			autoConnect: false,
-			auth: (cb) => cb(createSignedToken(cryptoService.authKeyPair)),
-		});
-		this.setupEventHandlers();
-		this.setupRpcHandlers();
-		this.setupSessionManagerListeners();
+	        const { cryptoService } = options;
+	        this.socket = io(`${options.config.gatewayUrl}/cli`, {
+	                path: "/socket.io",
+	                reconnection: true,
+	                reconnectionAttempts: Number.POSITIVE_INFINITY,
+	                reconnectionDelay: 1000,
+	                reconnectionDelayMax: 30000,
+	                transports: ["websocket"],
+	                autoConnect: false,
+	                auth: (cb) => cb(createSignedToken(cryptoService.authKeyPair)),
+	                extraHeaders: options.config.extraHeaders,
+	        });
+	        this.setupEventHandlers();
+	        this.setupRpcHandlers();
+	        this.setupSessionManagerListeners();
 	}
-
 	private setupEventHandlers() {
 		this.socket.on("connect", () => {
 			void this.handleConnect();

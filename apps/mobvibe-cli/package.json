@@ -36,7 +36,8 @@
 		}
 	},
 	"scripts": {
-		"dev": "bun --watch src/index.ts start --foreground",
+		"dev": "bun --watch src/index.ts",
+		"dev:start": "bun --watch src/index.ts start --foreground",
 		"build": "bun run build.ts",
 		"build:bin": "bun run build-bin.ts",
 		"start": "bun dist/index.js",

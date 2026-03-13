@@ -16,7 +16,7 @@
 **/.DS_Store
 
 # Apps not needed for gateway build
-apps/webui
+# apps/webui
 apps/website
 apps/mobvibe-cli
 

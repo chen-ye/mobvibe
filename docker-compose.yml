@@ -1,0 +1,46 @@
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: mobvibe-db
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: mobvibe
+    ports:
+      - "5433:5432"
+    volumes:
+      - mobvibe-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d mobvibe"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  gateway:
+    build:
+      context: .
+      dockerfile: apps/gateway/Dockerfile
+    container_name: mobvibe-gateway
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "3005:3005"
+    env_file:
+      - .env
+
+  webui:
+    build:
+      context: .
+      dockerfile: apps/webui/Dockerfile
+      args:
+        VITE_GATEWAY_URL: ${VITE_GATEWAY_URL:-http://localhost:3005}
+    container_name: mobvibe-webui
+    restart: always
+    ports:
+      - "8080:80"
+
+volumes:
+  mobvibe-db-data:

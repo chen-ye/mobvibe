@@ -75,28 +75,40 @@ export type CliConfig = {
 	registryAgents: RegistryAgent[];
 	/** undefined = not yet configured (first run); string[] = user's selection */
 	enabledAgents?: string[];
-};
+	/** Custom HTTP headers to include in all gateway requests (e.g., Cloudflare Access) */
+	extraHeaders: Record<string, string>;
+	};
 
-const generateMachineId = (): string => {
+	const generateMachineId = (): string => {
 	const hostname = os.hostname();
 	const platform = os.platform();
 	const arch = os.arch();
 	const username = os.userInfo().username;
 	return `${hostname}-${platform}-${arch}-${username}`;
-};
+	};
 
-export const getCliConfig = async (): Promise<CliConfig> => {
+	export const getCliConfig = async (): Promise<CliConfig> => {
 	const env = process.env;
 	const homePath = env.MOBVIBE_HOME ?? path.join(os.homedir(), ".mobvibe");
+
+	// Parse custom HTTP headers
+	let extraHeaders: Record<string, string> = {};
+	if (env.MOBVIBE_EXTRA_HEADERS) {
+	        try {
+	                extraHeaders = JSON.parse(env.MOBVIBE_EXTRA_HEADERS);
+	        } catch (error) {
+	                logger.warn({ error, envValue: env.MOBVIBE_EXTRA_HEADERS }, "extra_headers_parse_error");
+	        }
+	}
 
 	// Load user configuration
 	const userConfigResult = await loadUserConfig(homePath);
 
 	// Log any config errors as warnings
 	if (userConfigResult.errors.length > 0) {
-		for (const error of userConfigResult.errors) {
-			logger.warn({ configPath: userConfigResult.path, error }, "config_error");
-		}
+	        for (const error of userConfigResult.errors) {
+	                logger.warn({ configPath: userConfigResult.path, error }, "config_error");
+	        }
 	}
 
 	const userConfig = userConfigResult.config;
@@ -104,55 +116,56 @@ export const getCliConfig = async (): Promise<CliConfig> => {
 	// Load registry and detect backends
 	let backends: AcpBackendConfig[] = [];
 	let registryAgents: RegistryAgent[] = [];
-	const registry = await getRegistry({ homePath });
+	const registry = await getRegistry({ homePath, extraHeaders });
 	if (registry) {
-		registryAgents = registry.agents;
-		backends = await detectAgents(registry);
+	        registryAgents = registry.agents;
+	        backends = await detectAgents(registry);
 	}
 
 	// Resolve enabled agents: env var > user config > undefined (first run)
 	const enabledAgents =
-		env.MOBVIBE_ENABLED_AGENTS?.split(",") ?? userConfig?.enabledAgents;
+	        env.MOBVIBE_ENABLED_AGENTS?.split(",") ?? userConfig?.enabledAgents;
 
 	// Filter backends to only include user-enabled agents
 	if (enabledAgents) {
-		const enabled = new Set(enabledAgents);
-		backends = backends.filter((b) => enabled.has(b.id));
+	        const enabled = new Set(enabledAgents);
+	        backends = backends.filter((b) => enabled.has(b.id));
 	}
 
 	// Get gateway URL (env var > credentials file > default production URL)
 	const gatewayUrl = await getGatewayUrl();
 
 	return {
-		gatewayUrl,
-		acpBackends: backends,
-		registryAgents,
-		enabledAgents,
-		clientName: env.MOBVIBE_ACP_CLIENT_NAME ?? "mobvibe-cli",
-		clientVersion: env.MOBVIBE_ACP_CLIENT_VERSION ?? "0.0.0",
-		homePath,
-		logPath: path.join(homePath, "logs"),
-		pidFile: path.join(homePath, "daemon.pid"),
-		walDbPath: path.join(homePath, "events.db"),
-		machineId: env.MOBVIBE_MACHINE_ID ?? generateMachineId(),
-		hostname: os.hostname(),
-		platform: os.platform(),
-		userConfigPath: userConfigResult.path,
-		userConfigErrors:
-			userConfigResult.errors.length > 0 ? userConfigResult.errors : undefined,
-		compaction: {
-			...DEFAULT_COMPACTION_CONFIG,
-			// Allow enabling via env var
-			enabled: env.MOBVIBE_COMPACTION_ENABLED === "true",
-		},
-		consolidation: {
-			...DEFAULT_CONSOLIDATION_CONFIG,
-			// Allow disabling via env var (enabled by default)
-			enabled: env.MOBVIBE_CONSOLIDATION_ENABLED !== "false",
-		},
-		worktreeBaseDir:
-			env.MOBVIBE_WORKTREE_BASE_DIR ??
-			userConfigResult.config?.worktreeBaseDir ??
-			path.join(homePath, "worktrees"),
+	        gatewayUrl,
+	        extraHeaders,
+	        acpBackends: backends,
+	        registryAgents,
+	        enabledAgents,
+	        clientName: env.MOBVIBE_ACP_CLIENT_NAME ?? "mobvibe-cli",
+	        clientVersion: env.MOBVIBE_ACP_CLIENT_VERSION ?? "0.0.0",
+	        homePath,
+	        logPath: path.join(homePath, "logs"),
+	        pidFile: path.join(homePath, "daemon.pid"),
+	        walDbPath: path.join(homePath, "events.db"),
+	        machineId: env.MOBVIBE_MACHINE_ID ?? generateMachineId(),
+	        hostname: os.hostname(),
+	        platform: os.platform(),
+	        userConfigPath: userConfigResult.path,
+	        userConfigErrors:
+	                userConfigResult.errors.length > 0 ? userConfigResult.errors : undefined,
+	        compaction: {
+	                ...DEFAULT_COMPACTION_CONFIG,
+	                // Allow enabling via env var
+	                enabled: env.MOBVIBE_COMPACTION_ENABLED === "true",
+	        },
+	        consolidation: {
+	                ...DEFAULT_CONSOLIDATION_CONFIG,
+	                // Allow disabling via env var (enabled by default)
+	                enabled: env.MOBVIBE_CONSOLIDATION_ENABLED !== "false",
+	        },
+	        worktreeBaseDir:
+	                env.MOBVIBE_WORKTREE_BASE_DIR ??
+	                userConfigResult.config?.worktreeBaseDir ??
+	                path.join(homePath, "worktrees"),
 	};
-};
+	};

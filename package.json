@@ -15,6 +15,7 @@
 		"test": "turbo test",
 		"test:run": "turbo test:run && turbo test:e2e",
 		"test:e2e": "turbo test:e2e",
+		"cli": "bun --cwd apps/mobvibe-cli src/index.ts",
 		"tauri:dev": "pnpm --filter webui dev:tauri",
 		"tauri:build": "pnpm --filter webui build:tauri",
 		"android:init": "pnpm --filter webui android:init",

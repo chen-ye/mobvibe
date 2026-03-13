@@ -10,70 +10,76 @@ const DEFAULT_CACHE_TTL_MS = 3_600_000; // 1 hour
 const FETCH_TIMEOUT_MS = 5_000;
 
 export type RegistryClientOptions = {
-	/** Base path for ~/.mobvibe */
-	homePath: string;
-	/** Custom registry URL */
-	url?: string;
-	/** Cache TTL in milliseconds */
-	cacheTtlMs?: number;
+        /** Base path for ~/.mobvibe */
+        homePath: string;
+        /** Custom registry URL */
+        url?: string;
+        /** Cache TTL in milliseconds */
+        cacheTtlMs?: number;
+        /** Custom HTTP headers to include in the fetch request */
+        extraHeaders?: Record<string, string>;
 };
 
 const getCachePath = (homePath: string): string =>
-	path.join(homePath, "cache", "registry.json");
+        path.join(homePath, "cache", "registry.json");
 
 /** Read cached registry if fresh enough, otherwise return null */
 const readCache = async (
-	cachePath: string,
-	ttlMs: number,
+        cachePath: string,
+        ttlMs: number,
 ): Promise<RegistryData | null> => {
-	try {
-		const stat = await fs.stat(cachePath);
-		const age = Date.now() - stat.mtimeMs;
-		if (age > ttlMs) return null;
+        try {
+                const stat = await fs.stat(cachePath);
+                const age = Date.now() - stat.mtimeMs;
+                if (age > ttlMs) return null;
 
-		const content = await fs.readFile(cachePath, "utf-8");
-		return JSON.parse(content) as RegistryData;
-	} catch {
-		return null;
-	}
+                const content = await fs.readFile(cachePath, "utf-8");
+                return JSON.parse(content) as RegistryData;
+        } catch {
+                return null;
+        }
 };
 
 /** Read expired cache as fallback when network fails */
 const readStaleCache = async (
-	cachePath: string,
+        cachePath: string,
 ): Promise<RegistryData | null> => {
-	try {
-		const content = await fs.readFile(cachePath, "utf-8");
-		return JSON.parse(content) as RegistryData;
-	} catch {
-		return null;
-	}
+        try {
+                const content = await fs.readFile(cachePath, "utf-8");
+                return JSON.parse(content) as RegistryData;
+        } catch {
+                return null;
+        }
 };
 
 /** Fetch registry from CDN and write to cache */
 const fetchAndCache = async (
-	url: string,
-	cachePath: string,
+        url: string,
+        cachePath: string,
+        extraHeaders?: Record<string, string>,
 ): Promise<RegistryData> => {
-	const controller = new AbortController();
-	const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
-	try {
-		const response = await fetch(url, { signal: controller.signal });
-		if (!response.ok) {
-			throw new Error(`HTTP ${response.status} ${response.statusText}`);
-		}
+        try {
+                const response = await fetch(url, {
+                        signal: controller.signal,
+                        headers: extraHeaders,
+                });
+                if (!response.ok) {
+                        throw new Error(`HTTP ${response.status} ${response.statusText}`);
+                }
 
-		const data = (await response.json()) as RegistryData;
+                const data = (await response.json()) as RegistryData;
 
-		// Write cache (best-effort, don't block on failure)
-		await fs.mkdir(path.dirname(cachePath), { recursive: true });
-		await fs.writeFile(cachePath, JSON.stringify(data), "utf-8");
+                // Write cache (best-effort, don't block on failure)
+                await fs.mkdir(path.dirname(cachePath), { recursive: true });
+                await fs.writeFile(cachePath, JSON.stringify(data), "utf-8");
 
-		return data;
-	} finally {
-		clearTimeout(timeout);
-	}
+                return data;
+        } finally {
+                clearTimeout(timeout);
+        }
 };
 
 /**
@@ -86,39 +92,39 @@ const fetchAndCache = async (
  * 4. If no cache at all, return null
  */
 export const getRegistry = async (
-	opts: RegistryClientOptions,
+        opts: RegistryClientOptions,
 ): Promise<RegistryData | null> => {
-	const url = opts.url ?? DEFAULT_REGISTRY_URL;
-	const ttlMs = opts.cacheTtlMs ?? DEFAULT_CACHE_TTL_MS;
-	const cachePath = getCachePath(opts.homePath);
+        const url = opts.url ?? DEFAULT_REGISTRY_URL;
+        const ttlMs = opts.cacheTtlMs ?? DEFAULT_CACHE_TTL_MS;
+        const cachePath = getCachePath(opts.homePath);
 
-	// 1. Try fresh cache
-	const cached = await readCache(cachePath, ttlMs);
-	if (cached) {
-		logger.debug("registry_cache_hit");
-		return cached;
-	}
+        // 1. Try fresh cache
+        const cached = await readCache(cachePath, ttlMs);
+        if (cached) {
+                logger.debug("registry_cache_hit");
+                return cached;
+        }
 
-	// 2. Fetch from network
-	try {
-		const data = await fetchAndCache(url, cachePath);
-		logger.info({ agentCount: data.agents.length }, "registry_fetched");
-		return data;
-	} catch (error) {
-		logger.warn(
-			{ error: error instanceof Error ? error.message : String(error) },
-			"registry_fetch_failed",
-		);
-	}
+        // 2. Fetch from network
+        try {
+                const data = await fetchAndCache(url, cachePath, opts.extraHeaders);
+                logger.info({ agentCount: data.agents.length }, "registry_fetched");
+                return data;
+        } catch (error) {
+                logger.warn(
+                        { error: error instanceof Error ? error.message : String(error) },
+                        "registry_fetch_failed",
+                );
+        }
 
-	// 3. Fall back to stale cache
-	const stale = await readStaleCache(cachePath);
-	if (stale) {
-		logger.info("registry_stale_cache_fallback");
-		return stale;
-	}
+        // 3. Fall back to stale cache
+        const stale = await readStaleCache(cachePath);
+        if (stale) {
+                logger.info("registry_stale_cache_fallback");
+                return stale;
+        }
 
-	// 4. No data available
-	logger.warn("registry_unavailable");
-	return null;
+        // 4. No data available
+        logger.warn("registry_unavailable");
+        return null;
 };
